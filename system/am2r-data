@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+part=/dev/mmcblk0p3
+for _ in $(seq 1 50); do [[ -b "$part" ]] && break; sleep .1; done
+[[ $(blkid -s LABEL -o value "$part") == AM2RDATA ]]
+rc=0; growpart /dev/mmcblk0 3 || rc=$?
+[[ $rc -le 1 ]]
+rc=0; e2fsck -p "$part" || rc=$?
+[[ $rc -le 1 ]]
+resize2fs "$part"
+mount -o noatime,nodev,nosuid "$part" /srv/am2r
+install -d -o player -g player -m 0700 /srv/am2r/game /srv/am2r/profiles /srv/am2r/backups

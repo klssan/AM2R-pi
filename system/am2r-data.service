@@ -1,0 +1,9 @@
+[Unit]
+Description=AM2R persistent game and profile storage
+Before=getty@tty1.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/am2r-data
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target

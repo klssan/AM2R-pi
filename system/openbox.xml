@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+ <focus><focusNew>yes</focusNew><followMouse>no</followMouse></focus>
+ <keyboard><keybind key="F12"><action name="Execute"><command>sh -c 'touch "$HOME/.am2r-exit"'</command></action></keybind></keyboard>
+ <applications><application name="gmloader"><fullscreen>yes</fullscreen><decor>no</decor></application><application title="GMLoader"><fullscreen>yes</fullscreen><decor>no</decor></application></applications>
+</openbox_config>

@@ -1,0 +1,8 @@
+#!/bin/sh
+xset s off
+xset -dpms
+xset s noblank
+# Choose a modest resolution if the connected monitor advertises it.
+xrandr -s 640x480 || xrandr -s 800x600 || true
+openbox --config-file "$HOME/.config/openbox/rc.xml" &
+exec python3 /opt/am2r-pi/app/menu.py

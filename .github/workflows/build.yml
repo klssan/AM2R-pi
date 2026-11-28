@@ -1,0 +1,46 @@
+name: AM2R Pi image
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: am2r-image
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 -m compileall -q app tests
+      - run: for f in image/build.sh image/install.sh system/am2r-data system/xsession; do bash -n "$f" || exit 1; done
+  image:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-user-static binfmt-support parted fdisk e2fsprogs xz-utils util-linux curl zip unzip
+          sudo update-binfmts --enable qemu-arm
+          test -e /proc/sys/fs/binfmt_misc/qemu-arm
+      - run: sudo -E bash image/build.sh
+      - run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          unzip -t ./*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: am2r-pi-armhf
+          path: dist/*
+          compression-level: 0
+      - name: Publish hardware-unverified setup beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.1.0-beta.1 dist/* --target "$GITHUB_SHA" --prerelease --title "AM2R Pi setup beta 1" --notes "ARMv7 setup image; own compatible AM2R APK required. Hardware and actual gameplay not verified. See README." || gh release view v0.1.0-beta.1
