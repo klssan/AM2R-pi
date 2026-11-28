@@ -15,3 +15,6 @@ Historical GMLoader guide: https://www.reddit.com/r/AM2R/comments/pgp2x7/am2r_ra
 Official FAQ: https://am2r-community-developers.github.io/DistributionCenter/faq.html (ARM Linux unsupported; original assets must be supplied).
 GMLoader GPLv3 source: https://github.com/JohnnyonFlame/droidports/tree/9e43646b43ca3bf80a50edfc1a212d2c702b617d ; image/install.sh provides build commands. No changes to upstream GMLoader. Source and licenses of OS packages: Raspberry Pi OS / Debian package sources.
 Test on the actual Pi: boot, Logitech input, graphics acceleration and FPS, sound via HDMI, F12 focus, isolated actual save paths, backups after saving, unplug and restart, cold boot duration. The APK structural check is not a guarantee of playability. The unit tests use dummy archives, not real game assets.
+
+## Automated X11 integration test
+The `integration` Actions job runs a stub GameMaker-like window under Xvfb/Openbox, tests real keyboard events for all three profiles, the global F12 hotkey, cancellation and separate save backups. This does not execute AM2R or verify Raspberry Pi GPU or HDMI hardware.

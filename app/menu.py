@@ -4,7 +4,8 @@ from pathlib import Path
 from state import PROFILES,profile,install_apk,snapshot,backup
 ROOT=Path('/srv/am2r')
 EXIT=Path.home()/'.am2r-exit'
-APK=ROOT/'game'/'AM2R.apk'
+BOOT_APK=Path('/boot/firmware/AM2R.apk')
+LOADER=Path('/usr/local/bin/gmloader')
 class Menu:
     def __init__(self):
         self.ui=tk.Tk();self.ui.title('AM2R Pi');self.ui.configure(bg='#101820')
@@ -38,12 +39,12 @@ class Menu:
         if self.confirm:self.finish_game();return
         if self.proc is not None:return
         try:
-            apk=install_apk(ROOT,Path('/boot/firmware/AM2R.apk'))
+            apk=install_apk(ROOT,BOOT_APK)
             name=PROFILES[self.index];home=profile(ROOT,name)
             env=os.environ.copy();env.update(HOME=str(home),XDG_CONFIG_HOME=str(home/'.config'),SDL_VIDEODRIVER='x11',ALSOFT_DRIVERS='alsa')
             # Keep X authentication from the console account even after changing HOME.
             env['XAUTHORITY']=os.environ.get('XAUTHORITY',str(Path.home()/'.Xauthority'))
-            self.proc=subprocess.Popen(['/usr/local/bin/gmloader',str(apk)],cwd=home,env=env,start_new_session=True)
+            self.proc=subprocess.Popen([str(LOADER),str(apk)],cwd=home,env=env,start_new_session=True)
             self.name=name;self.home=home;self.stop=threading.Event()
             self.watcher=threading.Thread(target=self.watch,args=(name,home,self.stop),daemon=True);self.watcher.start()
             self.ui.withdraw()

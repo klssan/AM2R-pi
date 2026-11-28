@@ -75,7 +75,7 @@ sync
 for p in dev/pts dev proc sys boot/firmware ''; do if mountpoint -q "$MNT/$p"; then umount -R "$MNT/$p"; fi; done
 losetup -d "$LOOP"; LOOP=''
 # GitHub release assets use a flashable xz-compressed disk image.
-VERSION=0.1.0-beta.1
+VERSION=0.1.0-beta.2
 OUT="$PROJECT/dist/am2r-pi-${VERSION}-armhf.zip"
 (cd "$WORK" && mv base.img am2r-pi.img && zip -1 "$OUT" am2r-pi.img)
 (cd "$PROJECT/dist" && sha256sum "$(basename "$OUT")" > SHA256SUMS)
