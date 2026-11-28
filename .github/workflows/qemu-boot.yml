@@ -1,0 +1,33 @@
+name: ARMv7 system boot experiment
+on:
+  push:
+    branches: ['test/qemu-boot']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-arm unzip util-linux e2fsprogs
+          qemu-system-arm -machine help | grep raspi2b
+      - name: Fetch already published beta and check checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p boot-test
+          gh release download v0.1.0-beta.1 --dir boot-test
+          cd boot-test
+          sha256sum -c SHA256SUMS
+          unzip -q ./*.zip
+      - name: Boot the image twice under QEMU
+        run: sudo bash tests/qemu_boot.sh boot-test/am2r-pi.img boot-test/logs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qemu-boot-logs
+          path: boot-test/logs/
