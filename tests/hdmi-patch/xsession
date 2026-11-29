@@ -1,0 +1,8 @@
+#!/bin/sh
+# Preserve the mode selected by KMS/EDID. Do not select a resolution or refresh rate.
+xrandr --query || true
+xset s off || true
+xset -dpms || true
+xset s noblank || true
+openbox --config-file "$HOME/.config/openbox/rc.xml" &
+exec python3 /opt/am2r-pi/app/menu.py

@@ -32,6 +32,8 @@ mount "${LOOP}p2" "$WORK/root"
   df -h "$WORK/boot"
 } | tee "$LOGS/image-layout.log"
 cp "$WORK/boot/kernel7.img" "$WORK/kernel"
+bash "$(dirname "$0")/make_hdmi_patch.sh" "$WORK/boot/am-initramfs" "$LOGS/../patch"
+cp "$LOGS/../patch/am-initramfs" "$WORK/boot/am-initramfs"
 cp "$WORK/boot/am-initramfs" "$WORK/initrd"
 cp "$WORK/boot/bcm2709-rpi-2-b.dtb" "$WORK/pi2.dtb"
 # Preserve real root PARTUUID and custom initramfs boot mode.
@@ -93,6 +95,13 @@ test -x /usr/local/bin/gmloader
 ldd /usr/local/bin/gmloader > /dev/console 2>&1
 ! ldd /usr/local/bin/gmloader | grep -q "not found"
 test -f /opt/am2r-pi/app/menu.py
+# Confirm both patched scripts are active in the actual volatile root.
+grep -q "Preserve the mode selected by KMS" /usr/local/bin/am2r-session
+! grep -q "xrandr -s" /usr/local/bin/am2r-session
+grep -q "graphics-start.log" /home/player/.bash_profile
+[[ -x /usr/local/bin/am2r-session ]]
+[[ $(stat -c %U /home/player/.bash_profile) == player ]]
+echo AM2R_HDMI_PATCH_OK > /dev/console
 p=/srv/am2r/profiles/ci-probe
 if [[ -f $p ]]; then
     [[ $(cat "$p") == persistence-test ]]
@@ -129,4 +138,4 @@ boot(){
 }
 boot "$LOGS/first.log" AM2R_QEMU_FIRST_BOOT_OK
 boot "$LOGS/restart.log" AM2R_QEMU_PERSISTENCE_OK
-echo 'PASS: ARMv7 boot, overlay, data service, synced persistence after virtual power loss'
+echo 'PASS: ARMv7 boot, HDMI patch active, overlay, data service, synced persistence after virtual power loss'

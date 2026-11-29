@@ -1,0 +1,19 @@
+# initramfs-tools boot script: read-only SD root with bounded volatile overlay.
+. /scripts/local
+local_mount_root() {
+    local_top
+    local_device_setup "${ROOT}" 'root file system'
+    ROOT="${DEV}"
+    local_premount
+    modprobe ext4 || true
+    checkfs "$ROOT" root ext4
+    mkdir -p /am-lower /am-upper "$rootmnt"
+    mount -t ext4 -o ro,noatime "$ROOT" /am-lower || panic 'AM2R Pi root mount failed'
+    modprobe overlay || true
+    mount -t tmpfs -o size=96m,mode=0700 tmpfs /am-upper || panic 'AM2R Pi overlay tmpfs failed'
+    mkdir /am-upper/upper /am-upper/work
+    mount -t overlay -o lowerdir=/am-lower,upperdir=/am-upper/upper,workdir=/am-upper/work overlay "$rootmnt" || panic 'AM2R Pi overlay failed'
+    # A self-contained, version-specific patch in the initramfs, not arbitrary FAT scripts.
+    cat /am2r-hdmi/xsession > "$rootmnt/usr/local/bin/am2r-session" || panic 'AM2R session patch failed'
+    cat /am2r-hdmi/bash_profile > "$rootmnt/home/player/.bash_profile" || panic 'AM2R login patch failed'
+}

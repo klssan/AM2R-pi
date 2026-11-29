@@ -1,0 +1,4 @@
+if [ "$(tty)" = /dev/tty1 ]; then
+    log=/srv/am2r/game/graphics-start.log
+    exec startx /usr/local/bin/am2r-session -- :0 vt1 -nolisten tcp > "$log" 2>&1
+fi
