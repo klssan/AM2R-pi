@@ -20,12 +20,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p boot-test
-          gh release download v0.1.0-beta.1 --dir boot-test
+          gh release download v0.1.0-beta.2 --dir boot-test
           cd boot-test
           sha256sum -c SHA256SUMS
           unzip -q ./*.zip
       - name: Boot the image twice under QEMU
-        run: sudo bash tests/qemu_boot.sh boot-test/am2r-pi.img boot-test/logs
+        run: |
+          bash -n tests/qemu_boot.sh
+          sudo bash tests/qemu_boot.sh boot-test/am2r-pi.img boot-test/logs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

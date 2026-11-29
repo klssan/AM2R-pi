@@ -25,13 +25,51 @@ for i in $(seq 1 50); do [[ -b ${LOOP}p3 ]] && break; sleep .1; done
 [[ -b ${LOOP}p3 ]]
 mount "${LOOP}p1" "$WORK/boot"
 mount "${LOOP}p2" "$WORK/root"
+{
+  sfdisk --dump "$IMG"
+  blkid "${LOOP}p1" "${LOOP}p2" "${LOOP}p3"
+  cat "$WORK/root/etc/fstab" "$WORK/boot/cmdline.txt"
+  df -h "$WORK/boot"
+} | tee "$LOGS/image-layout.log"
 cp "$WORK/boot/kernel7.img" "$WORK/kernel"
 cp "$WORK/boot/am-initramfs" "$WORK/initrd"
 cp "$WORK/boot/bcm2709-rpi-2-b.dtb" "$WORK/pi2.dtb"
 # Preserve real root PARTUUID and custom initramfs boot mode.
 cmd=$(cat "$WORK/boot/cmdline.txt")
 cmd=$(echo "$cmd" | sed -E 's/(^| )console=[^ ]+//g; s/(^| )quiet( |$)/ /g')
-cmd="$cmd console=ttyAMA0,115200 loglevel=6 systemd.show_status=1"
+cmd="$cmd console=ttyAMA0,115200 loglevel=7 systemd.show_status=1 systemd.mask=serial-getty@ttyAMA0.service systemd.log_target=console"
+# Report actual device enumeration independently of local-fs.target.
+cat > "$WORK/root/etc/systemd/system/am2r-ci-diagnose.service" <<'EOF'
+[Unit]
+Description=Disposable CI device diagnostics
+DefaultDependencies=no
+After=systemd-udev-trigger.service
+Wants=systemd-udev-trigger.service
+Before=local-fs.target
+[Service]
+Type=oneshot
+TimeoutStartSec=25
+ExecStart=/usr/local/sbin/am2r-ci-diagnose
+StandardOutput=console
+StandardError=console
+EOF
+cat > "$WORK/root/usr/local/sbin/am2r-ci-diagnose" <<'EOF'
+#!/bin/bash
+set -x
+echo AM2R_CI_DEVICE_DIAGNOSTICS
+cat /proc/cmdline /proc/partitions
+findmnt
+ls -l /dev/mmc* /dev/ttyAMA* /dev/disk/by-partuuid/ /sys/class/block/ || true
+blkid || true
+udevadm settle --timeout=10 || true
+ls -l /dev/disk/by-partuuid/ || true
+udevadm info --query=all --name=/dev/mmcblk0p1 || true
+dmesg | grep -Ei 'mmc|sdhci|sdhost|overlay|uart|udev' | tail -100 || true
+echo AM2R_CI_DEVICE_DIAGNOSTICS_END
+EOF
+chmod 755 "$WORK/root/usr/local/sbin/am2r-ci-diagnose"
+mkdir -p "$WORK/root/etc/systemd/system/sysinit.target.wants"
+ln -sf ../am2r-ci-diagnose.service "$WORK/root/etc/systemd/system/sysinit.target.wants/am2r-ci-diagnose.service"
 # Probe runs only after the actual persistent data mount service.
 cat > "$WORK/root/etc/systemd/system/am2r-qemu-probe.service" <<'EOF'
 [Unit]
@@ -52,15 +90,17 @@ mountpoint -q /srv/am2r
 [[ $(findmnt -n -o FSTYPE /srv/am2r) == ext4 ]]
 [[ $(uname -m) == armv7l ]]
 test -x /usr/local/bin/gmloader
+ldd /usr/local/bin/gmloader > /dev/console 2>&1
+! ldd /usr/local/bin/gmloader | grep -q "not found"
 test -f /opt/am2r-pi/app/menu.py
 p=/srv/am2r/profiles/ci-probe
 if [[ -f $p ]]; then
     [[ $(cat "$p") == persistence-test ]]
-    echo AM2R_QEMU_PERSISTENCE_OK > /dev/ttyAMA0
+    echo AM2R_QEMU_PERSISTENCE_OK > /dev/console
 else
     printf 'persistence-test\n' > "$p"
     sync
-    echo AM2R_QEMU_FIRST_BOOT_OK > /dev/ttyAMA0
+    echo AM2R_QEMU_FIRST_BOOT_OK > /dev/console
 fi
 EOF
 chmod 755 "$WORK/root/usr/local/sbin/am2r-qemu-probe"
@@ -83,6 +123,7 @@ boot(){
     if ! kill -0 "$PID" 2>/dev/null; then break; fi
     sleep 1
   done
+  grep -A 120 AM2R_CI_DEVICE_DIAGNOSTICS "$log" >&2 || true
   tail -100 "$log" >&2
   return 1
 }
