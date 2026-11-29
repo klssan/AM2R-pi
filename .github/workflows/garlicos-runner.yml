@@ -1,0 +1,73 @@
+name: GarlicOS ARM runner build
+on:
+  push:
+    branches: ['test/garlicos-runner']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Fetch pinned public sources
+        run: |
+          set -eux
+          mkdir -p workspace
+          git clone https://github.com/arklese1zure/Butterscotch-RG35XX-GarlicOS.git workspace/am2r-port
+          git -C workspace/am2r-port checkout --detach e9196efbcd413423ddfd36cd2515e925e32b975d
+          git -C workspace/am2r-port submodule update --init --recursive
+          git clone https://github.com/edemirkan/rg35xx-toolchain.git toolchain
+          git -C toolchain checkout --detach e47adf3fbab066ec564b047ad2cd76c9e43cddba
+      - name: Build developer-recommended toolchain
+        run: docker build -t rg35xx-toolchain toolchain
+      - name: Build ARMv7 runner with upstream flags
+        run: |
+          set -o pipefail
+          docker run --rm --network=none -v "$PWD/workspace:/root/workspace" rg35xx-toolchain /bin/bash -c '
+            set -euxo pipefail
+            export PATH="$PATH:/opt/miyoo/bin"
+            CC=/opt/miyoo/bin/arm-miyoo-linux-uclibcgnueabi-gcc
+            cd /root/workspace/am2r-port
+            make -j2 CC="$CC" BACKEND=sdl1 AUDIO_BACKEND=miniaudio PKG_CONFIG=true \
+              SDL1_CFLAGS="$(/opt/miyoo/bin/sdl-config --cflags)" SDL1_LIBS="$(/opt/miyoo/bin/sdl-config --libs)" \
+              DISABLE_LEGACY_GL=1 DISABLE_MODERN_GL=1 DISABLE_WAD17=1 DISABLE_PHYSICS=1 \
+              DISABLE_VM_TRACING=1 DISABLE_VM_GML_PROFILER=1 DISABLE_VM_OPCODE_PROFILER=1 \
+              CFLAGS="-O3 -g -DNDEBUG -DTARGET_RG35XX -marm -mcpu=cortex-a9 -mfpu=neon -mfloat-abi=softfp"
+          ' 2>&1 | tee build-arm.log
+      - name: Verify executable and package without game assets
+        run: |
+          set -euxo pipefail
+          src=workspace/am2r-port
+          bin="$src/build/butterscotch"
+          test -s "$bin"
+          file "$bin" | tee elf.txt
+          readelf -h -A -l -d "$bin" | tee -a elf.txt
+          grep -q 'ARM' elf.txt
+          grep -q 'ELF32' elf.txt
+          mkdir -p package/Roms/APPS/am2r
+          cp "$src/port/am2r.sh" package/Roms/APPS/
+          cp "$bin" package/Roms/APPS/am2r/
+          cp "$src/LICENSE" package/LICENSE-Butterscotch.txt
+          cp "$src/README.md" package/UPSTREAM-README.md
+          cp elf.txt package/
+          git -C "$src" rev-parse HEAD > package/SOURCE-COMMIT.txt
+          printf '%s\n' 'Source: https://github.com/arklese1zure/Butterscotch-RG35XX-GarlicOS/tree/e9196efbcd413423ddfd36cd2515e925e32b975d' >> package/SOURCE-COMMIT.txt
+          git -C "$src" archive --format=zip --output="$PWD/package/Butterscotch-source.zip" HEAD
+          printf '%s\n' 'Original RG35XX / GarlicOS only. Copy Roms/APPS to SD card; add own AM2R 1.1 data.win, lang folder and .ogg files to Roms/APPS/am2r. Start in GarlicOS Apps. Menu+Start quits. Hardware runtime not tested by this build.' > package/INSTALL.txt
+          sh -n package/Roms/APPS/am2r.sh
+          (cd package && sha256sum Roms/APPS/am2r/butterscotch > SHA256SUMS)
+          (cd package && zip -qr ../AM2R-GarlicOS-runner.zip .)
+          unzip -t AM2R-GarlicOS-runner.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AM2R-GarlicOS-runner
+          path: AM2R-GarlicOS-runner.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: garlicos-build-logs
+          path: |
+            build-arm.log
+            elf.txt
